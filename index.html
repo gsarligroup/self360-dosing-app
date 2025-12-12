@@ -1,2 +1,203 @@
-# self360-dosing-app
-Private hormone pellet dosing calculator
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Self360 Hormone Pellet Dosing Tool</title>
+
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  background:#f4f6f8;
+  margin:0;
+  padding:16px;
+}
+h1 { font-size:20px; margin-bottom:4px; }
+p { font-size:13px; color:#555; }
+
+.card {
+  background:#fff;
+  border-radius:12px;
+  padding:16px;
+  margin-bottom:16px;
+  box-shadow:0 1px 4px rgba(0,0,0,.08);
+}
+
+label {
+  display:block;
+  font-size:13px;
+  margin-top:12px;
+}
+
+input, select {
+  width:100%;
+  padding:10px;
+  margin-top:4px;
+  border-radius:8px;
+  border:1px solid #ccc;
+}
+
+button {
+  width:100%;
+  padding:14px;
+  margin-top:18px;
+  border:none;
+  border-radius:10px;
+  background:#111;
+  color:#fff;
+  font-size:15px;
+}
+
+.output {
+  margin-top:16px;
+  background:#eef5ff;
+  padding:14px;
+  border-radius:10px;
+  white-space:pre-wrap;
+  font-family:monospace;
+  font-size:13px;
+}
+
+.warn {
+  background:#fff3cd;
+  padding:12px;
+  border-radius:10px;
+  margin-top:12px;
+}
+
+.stop {
+  background:#fde2e2;
+  padding:12px;
+  border-radius:10px;
+  margin-top:12px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Self360 Pellet Dosing App</h1>
+<p>Clinical decision-support only • Internal use</p>
+
+<div class="card">
+
+<label>Patient Sex</label>
+<select id="sex">
+  <option value="female">Female</option>
+  <option value="male">Male</option>
+</select>
+
+<label>Weight (lbs)</label>
+<input type="number" id="weight">
+
+<label>Symptom Severity</label>
+<select id="severity">
+  <option value="mild">Mild</option>
+  <option value="moderate">Moderate</option>
+  <option value="severe">Severe</option>
+</select>
+
+<label>Total Testosterone</label>
+<input type="number" id="tt">
+
+<label>SHBG (nmol/L)</label>
+<input type="number" id="shbg">
+
+<label>Estradiol (E2)</label>
+<input type="number" id="e2">
+
+<label>Male only – Hematocrit (%)</label>
+<input type="number" id="hct">
+
+<label>Uterus Present? (female)</label>
+<select id="uterus">
+  <option value="yes">Yes</option>
+  <option value="no">No</option>
+</select>
+
+<button onclick="calculate()">Calculate Recommendation</button>
+
+<div id="result" class="output"></div>
+
+</div>
+
+<script>
+function calculate() {
+
+  let sex = document.getElementById("sex").value;
+  let w = Number(document.getElementById("weight").value);
+  let sev = document.getElementById("severity").value;
+  let shbg = Number(document.getElementById("shbg").value);
+  let hct = Number(document.getElementById("hct").value);
+  let uterus = document.getElementById("uterus").value;
+
+  let output = "";
+
+  if (!w || w < 90) {
+    document.getElementById("result").innerHTML = "Enter valid weight.";
+    return;
+  }
+
+  /* SAFETY FIRST */
+  if (sex === "male" && hct >= 54) {
+    document.getElementById("result").innerHTML =
+      "<div class='stop'><b>STOP:</b> Hematocrit ≥54%. Pellet therapy contraindicated.\n\nAction:\n• Hold testosterone\n• Phlebotomy if indicated\n• Reassess before re-initiation</div>";
+    return;
+  }
+
+  /* BASE DOSING */
+  let dose = 0;
+
+  if (sex === "female") {
+    if (w < 120) dose = 100;
+    else if (w < 150) dose = 112.5;
+    else if (w < 180) dose = 125;
+    else dose = 137.5;
+  }
+
+  if (sex === "male") {
+    if (w < 160) dose = 900;
+    else if (w < 200) dose = 1000;
+    else dose = 1100;
+  }
+
+  /* SYMPTOM ADJUSTMENT */
+  if (sev === "severe") dose += (sex === "female" ? 12.5 : 100);
+  if (sev === "mild") dose -= (sex === "female" ? 12.5 : 100);
+
+  /* SHBG LOGIC */
+  let shbgNote = "";
+  if (shbg) {
+    if (shbg > 120) shbgNote = "High SHBG → expect blunted response. Do NOT overcorrect initially.";
+    else if (shbg < 30) shbgNote = "Low SHBG → higher bioavailability. Monitor for androgenic effects.";
+    else shbgNote = "SHBG in normal range.";
+  }
+
+  output += "RECOMMENDED STARTING DOSE:\n";
+  output += dose + " mg testosterone pellet\n\n";
+
+  output += "CLINICAL NOTES:\n";
+  output += "• Weight-based starting point\n";
+  output += "• Adjust only after clinical response\n";
+  output += "• Labs explain response, not dose alone\n\n";
+
+  if (shbgNote) {
+    output += "SHBG INTERPRETATION:\n" + shbgNote + "\n\n";
+  }
+
+  if (sex === "female" && uterus === "yes") {
+    output += "PROGESTERONE:\n";
+    output += "• Micronized progesterone 100 mg nightly\n\n";
+  }
+
+  output += "FOLLOW-UP:\n";
+  output += "• Reassess at 6–8 weeks\n";
+  output += "• Adjust conservatively\n";
+  output += "• Avoid dose stacking\n";
+
+  document.getElementById("result").innerText = output;
+}
+</script>
+
+</body>
+</html>
